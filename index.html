@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drzewo Genealogiczne Rodziny v2.0</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            body { background: white !important; }
+            .no-print { display: none !important; }
+            .print-header { display: block !important; }
+            .tree-node { page-break-inside: avoid; break-inside: avoid; }
+            [style*="transform"] { transform: none !important; }
+            @page { size: A4 landscape; margin: 1cm; }
+        }
+        .print-header { display: none; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        .tree-draggable { user-select: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+   
+    <script type="text/babel">
+ const { useState, useEffect } = React;
+        
+        // Lucide icons as inline SVG
+        const Users = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+        );
+        
+        const Plus = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+        );
+        
+        const Edit2 = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+            </svg>
+        );
+        
+        const Trash2 = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+        );
+        
+        const Save = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+        );
+        
+        const X = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        );
+        
+        const Heart = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+        );
+        
+        const Baby = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 12h.01"></path>
+                <path d="M15 12h.01"></path>
+                <path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"></path>
+                <path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"></path>
+            </svg>
+        );
+        
+        const Calendar = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+        );
+        
+        const MapPin = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+        );
+        
+        const Printer = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+        );
+        
+        const List = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+            </svg>
+        );
+        
+        const GitBranch = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="6" y1="3" x2="6" y2="15"></line>
+                <circle cx="18" cy="6" r="3"></circle>
+                <circle cx="6" cy="18" r="3"></circle>
+                <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+        );
+
+        const Upload = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+        );
+
+        const Download = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+        );
+
+        const ChevronUp = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+        );
+
+        const ChevronDown = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        );
+
+        const Menu = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        );
+
+        const FileDown = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <polyline points="9 15 12 18 15 15"></polyline>
+            </svg>
+        );
+
+        const FileUp = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="12" x2="12" y2="18"></line>
+                <polyline points="9 15 12 12 15 15"></polyline>
+            </svg>
+        );
+
+        const Search = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+            </svg>
+        );
+
+        const ZoomIn = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="11" y1="8" x2="11" y2="14"></line>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+                <path d="m21 21-4.35-4.35"></path>
+            </svg>
+        );
+
+        const ZoomOut = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+                <path d="m21 21-4.35-4.35"></path>
+            </svg>
+        );
+
+        const Move = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="5 9 2 12 5 15"></polyline>
+                <polyline points="9 5 12 2 15 5"></polyline>
+                <polyline points="15 19 12 22 9 19"></polyline>
+                <polyline points="19 9 22 12 19 15"></polyline>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <line x1="12" y1="2" x2="12" y2="22"></line>
+            </svg>
+        );
+
+        const FileText = ({ className }) => (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+        );
+
+        const FamilyTreeApp = () => {
+          const [people, setPeople] = useState([]);
+          const [showForm, setShowForm] = useState(false);
+          const [editingId, setEditingId] = useState(null);
+          const [selectedPerson, setSelectedPerson] = useState(null);
+          const [viewMode, setViewMode] = useState('list');
+          const [showSidebar, setShowSidebar] = useState(true);
+          const [sidebarSort, setSidebarSort] = useState('lastName');
+          const [treeGenerations, setTreeGenerations] = useState(3);
+          const [showSiblings, setShowSiblings] = useState(true);
+          const [searchQuery, setSearchQuery] = useState('');
+          const [treeScale, setTreeScale] = useState(100);
+          const [isDragging, setIsDragging] = useState(false);
+          const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+          const [treePosition, setTreePosition] = useState({ x: 0, y: 0 });
+          const [formData, setFormData] = useState({
+            firstName: '',
+            lastName: '',
+            maidenName: '',
+            birthDate: '',
+            birthPlace: '',
+            deathDate: '',
+            deathPlace: '',
+            gender: 'male',
+            motherId: '',
+            fatherId: '',
+            spouseId: '',
+            notes: '',
+            photo: ''
+          });
+
+          useEffect(() => {
+            const loadData = () => {
+              try {
+                const saved = localStorage.getItem('family-tree-data');
+                if (saved) {
+                  setPeople(JSON.parse(saved));
+                }
+              } catch (error) {
+                console.log('Brak zapisanych danych');
+              }
+            };
+            loadData();
+          }, []);
+
+          const saveData = (newPeople) => {
+            try {
+              localStorage.setItem('family-tree-data', JSON.stringify(newPeople));
+            } catch (error) {
+              console.error('Błąd zapisu:', error);
+            }
+          };
+
+          const resetForm = () => {
+            setFormData({
+              firstName: '',
+              lastName: '',
+              maidenName: '',
+              birthDate: '',
+              birthPlace: '',
+              deathDate: '',
+              deathPlace: '',
+              gender: 'male',
+              motherId: '',
+              fatherId: '',
+              spouseId: '',
+              notes: '',
+              photo: ''
+            });
+            setEditingId(null);
+          };
+
+          const handleSubmit = (e) => {
+            e.preventDefault();
+            
+            // Sprawdź duplikaty
+            const isDuplicate = people.some(p => 
+              p.id !== editingId && 
+              p.firstName.toLowerCase().trim() === formData.firstName.toLowerCase().trim() && 
+              p.lastName.toLowerCase().trim() === formData.lastName.toLowerCase().trim() &&
+              p.birthDate === formData.birthDate
+            );
+            
+            if (isDuplicate) {
+              const confirmAdd = window.confirm(
+                `Osoba o imieniu "${formData.firstName} ${formData.lastName}" ` +
+                `z datą urodzenia ${formData.birthDate || 'nieznaną'} już istnieje w bazie.\n\n` +
+                `Czy na pewno chcesz dodać kolejną osobę o tych samych danych?`
+              );
+              if (!confirmAdd) return;
+            }
+            
+            let newPeople;
+            if (editingId) {
+              newPeople = people.map(p => p.id === editingId ? { ...formData, id: editingId } : p);
+              
+              if (formData.spouseId) {
+                newPeople = newPeople.map(p => {
+                  if (p.id === formData.spouseId) {
+                    return { ...p, spouseId: editingId };
+                  }
+                  return p;
+                });
+              }
+              
+              const oldPerson = people.find(p => p.id === editingId);
+              if (oldPerson && oldPerson.spouseId && oldPerson.spouseId !== formData.spouseId) {
+                newPeople = newPeople.map(p => {
+                  if (p.id === oldPerson.spouseId) {
+                    return { ...p, spouseId: '' };
+                  }
+                  return p;
+                });
+              }
+            } else {
+              const newPerson = { ...formData, id: Date.now().toString() };
+              newPeople = [...people, newPerson];
+              
+              if (formData.spouseId) {
+                newPeople = newPeople.map(p => {
+                  if (p.id === formData.spouseId) {
+                    return { ...p, spouseId: newPerson.id };
+                  }
+                  return p;
+                });
+              }
+            }
+            
+            setPeople(newPeople);
+            saveData(newPeople);
+            setShowForm(false);
+            resetForm();
+          };
+
+          const handleEdit = (person) => {
+            setFormData(person);
+            setEditingId(person.id);
+            setShowForm(true);
+          };
+
+          const handleDelete = (id) => {
+            if (window.confirm('Czy na pewno chcesz usunąć tę osobę?')) {
+              const personToDelete = people.find(p => p.id === id);
+              let newPeople = people.filter(p => p.id !== id);
+              
+              if (personToDelete && personToDelete.spouseId) {
+                newPeople = newPeople.map(p => {
+                  if (p.id === personToDelete.spouseId) {
+                    return { ...p, spouseId: '' };
+                  }
+                  return p;
+                });
+              }
+              
+              newPeople = newPeople.map(p => {
+                const updates = {};
+                if (p.motherId === id) updates.motherId = '';
+                if (p.fatherId === id) updates.fatherId = '';
+                return Object.keys(updates).length > 0 ? { ...p, ...updates } : p;
+              });
+              
+              setPeople(newPeople);
+              saveData(newPeople);
+            }
+          };
+
+          const handlePhotoUpload = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+              if (file.size > 2 * 1024 * 1024) {
+                alert('Zdjęcie jest za duże. Maksymalny rozmiar to 2MB.');
+                return;
+              }
+              
+              if (!file.type.startsWith('image/')) {
+                alert('Proszę wybrać plik graficzny (jpg, png, gif, webp)');
+                return;
+              }
+
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                setFormData({ ...formData, photo: reader.result });
+              };
+              reader.readAsDataURL(file);
+            }
+          };
+
+          const removePhoto = () => {
+            setFormData({ ...formData, photo: '' });
+          };
+
+          const getPersonName = (id) => {
+            const person = people.find(p => p.id === id);
+            return person ? `${person.firstName} ${person.lastName}` : 'Nieznany';
+          };
+
+          const getChildren = (personId) => {
+            return people.filter(p => p.motherId === personId || p.fatherId === personId);
+          };
+
+          const getSpouse = (personId) => {
+            const person = people.find(p => p.id === personId);
+            if (!person || !person.spouseId) return null;
+            return people.find(p => p.id === person.spouseId);
+          };
+
+          const calculateAge = (birthDate, deathDate) => {
+            if (!birthDate) return '';
+            const birth = new Date(birthDate);
+            const end = deathDate ? new Date(deathDate) : new Date();
+            const age = end.getFullYear() - birth.getFullYear();
+            return age;
+          };
+
+          const findRoots = () => {
+            const roots = people.filter(p => !p.motherId && !p.fatherId);
+            const displayedSpouses = new Set();
+            
+            // Filtruj duplikaty małżeństw
+            return roots.filter(person => {
+              // Jeśli osoba ma małżonka
+              if (person.spouseId) {
+                const spouse = people.find(p => p.id === person.spouseId);
+                // Jeśli małżonek jest też rootem
+                if (spouse && !spouse.motherId && !spouse.fatherId) {
+                  // Sprawdź czy para już nie została wyświetlona
+                  const pairKey1 = `${person.id}-${person.spouseId}`;
+                  const pairKey2 = `${person.spouseId}-${person.id}`;
+                  
+                  if (displayedSpouses.has(pairKey1) || displayedSpouses.has(pairKey2)) {
+                    return false; // Pomiń, bo para już będzie wyświetlona
+                  }
+                  
+                  displayedSpouses.add(pairKey1);
+                  displayedSpouses.add(pairKey2);
+                }
+              }
+              return true;
+            });
+          };
+
+          const buildTreeStructure = (personId, visited = new Set()) => {
+            if (visited.has(personId)) return null;
+            visited.add(personId);
+
+            const person = people.find(p => p.id === personId);
+            if (!person) return null;
+
+            const children = getChildren(personId);
+            const spouse = getSpouse(personId);
+
+            return {
+              person,
+              spouse,
+              children: children.map(child => buildTreeStructure(child.id, visited)).filter(Boolean)
+            };
+          };
+
+          const handlePrint = () => {
+            window.print();
+          };
+
+          const handlePrintList = () => {
+            const sortedPeople = [...people].sort((a, b) => {
+              const nameA = `${a.lastName} ${a.firstName}`.toLowerCase();
+              const nameB = `${b.lastName} ${b.firstName}`.toLowerCase();
+              return nameA.localeCompare(nameB, 'pl');
+            });
+
+            const printWindow = window.open('', '_blank');
+            
+            printWindow.document.write('<!DOCTYPE html>');
+            printWindow.document.write('<html lang="pl">');
+            printWindow.document.write('<head>');
+            printWindow.document.write('<meta charset="UTF-8">');
+            printWindow.document.write('<title>Lista Osób - Drzewo Genealogiczne</title>');
+            printWindow.document.write('<style>');
+            printWindow.document.write('@page { size: A4; margin: 2cm; }');
+            printWindow.document.write('body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; }');
+            printWindow.document.write('.header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 15px; }');
+            printWindow.document.write('.header h1 { margin: 0 0 5px 0; font-size: 20pt; }');
+            printWindow.document.write('.header p { margin: 0; color: #666; font-size: 10pt; }');
+            printWindow.document.write('.person-card { margin-bottom: 20px; padding: 12px; border: 1px solid #ddd; border-radius: 8px; page-break-inside: avoid; background: #fafafa; }');
+            printWindow.document.write('.person-name { font-size: 13pt; font-weight: bold; color: #333; margin-bottom: 8px; }');
+            printWindow.document.write('.person-maiden { font-size: 10pt; color: #666; font-style: italic; margin-top: -5px; margin-bottom: 8px; }');
+            printWindow.document.write('.info-row { margin: 4px 0; font-size: 10pt; }');
+            printWindow.document.write('.info-label { font-weight: bold; display: inline-block; min-width: 120px; color: #555; }');
+            printWindow.document.write('.info-value { color: #000; }');
+            printWindow.document.write('.footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid #ddd; text-align: center; font-size: 9pt; color: #666; }');
+            printWindow.document.write('</style>');
+            printWindow.document.write('</head>');
+            printWindow.document.write('<body>');
+            
+            printWindow.document.write('<div class="header">');
+            printWindow.document.write('<h1>Lista Osób - Drzewo Genealogiczne</h1>');
+            printWindow.document.write('<p>Data wydruku: ' + new Date().toLocaleDateString('pl-PL', { 
+              weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+            }) + '</p>');
+            printWindow.document.write('<p>Liczba osób: ' + people.length + '</p>');
+            printWindow.document.write('</div>');
+
+            sortedPeople.forEach((person, index) => {
+              const age = calculateAge(person.birthDate, person.deathDate);
+              const spouse = getSpouse(person.id);
+              const children = getChildren(person.id);
+              const mother = person.motherId ? people.find(p => p.id === person.motherId) : null;
+              const father = person.fatherId ? people.find(p => p.id === person.fatherId) : null;
+
+              printWindow.document.write('<div class="person-card">');
+              printWindow.document.write('<div class="person-name">');
+              printWindow.document.write((index + 1) + '. ' + person.firstName + ' ' + person.lastName + ' ');
+              printWindow.document.write(person.gender === 'male' ? '♂' : '♀');
+              printWindow.document.write('</div>');
+
+              if (person.maidenName) {
+                printWindow.document.write('<div class="person-maiden">z domu: ' + person.maidenName + '</div>');
+              }
+
+              if (person.birthDate) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Data urodzenia:</span>');
+                printWindow.document.write('<span class="info-value">' + person.birthDate);
+                if (person.birthPlace) {
+                  printWindow.document.write(' (' + person.birthPlace + ')');
+                }
+                printWindow.document.write('</span></div>');
+              }
+
+              if (person.deathDate) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Data śmierci:</span>');
+                printWindow.document.write('<span class="info-value">' + person.deathDate);
+                if (person.deathPlace) {
+                  printWindow.document.write(' (' + person.deathPlace + ')');
+                }
+                printWindow.document.write('</span></div>');
+              }
+
+              if (age) {
+                const ageText = age === 1 ? 'rok' : age < 5 && age > 1 ? 'lata' : 'lat';
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Wiek:</span>');
+                printWindow.document.write('<span class="info-value">' + age + ' ' + ageText);
+                if (!person.deathDate) {
+                  printWindow.document.write(' (obecnie)');
+                }
+                printWindow.document.write('</span></div>');
+              }
+
+              if (mother || father) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Rodzice:</span>');
+                printWindow.document.write('<span class="info-value">');
+                if (mother) printWindow.document.write(mother.firstName + ' ' + mother.lastName);
+                if (mother && father) printWindow.document.write(' i ');
+                if (father) printWindow.document.write(father.firstName + ' ' + father.lastName);
+                printWindow.document.write('</span></div>');
+              }
+
+              if (spouse) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Małżonek:</span>');
+                printWindow.document.write('<span class="info-value">' + spouse.firstName + ' ' + spouse.lastName + '</span>');
+                printWindow.document.write('</div>');
+              }
+
+              if (children.length > 0) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Dzieci (' + children.length + '):</span>');
+                printWindow.document.write('<span class="info-value">');
+                printWindow.document.write(children.map(child => child.firstName + ' ' + child.lastName).join(', '));
+                printWindow.document.write('</span></div>');
+              }
+
+              if (person.notes) {
+                printWindow.document.write('<div class="info-row">');
+                printWindow.document.write('<span class="info-label">Notatki:</span>');
+                printWindow.document.write('<span class="info-value">' + person.notes.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>');
+                printWindow.document.write('</div>');
+              }
+
+              printWindow.document.write('</div>');
+            });
+
+            printWindow.document.write('<div class="footer">');
+            printWindow.document.write('<p>Wygenerowano przez Drzewo Genealogiczne v2.0</p>');
+            printWindow.document.write('<p>&copy; ' + new Date().getFullYear() + '</p>');
+            printWindow.document.write('</div>');
+            
+            printWindow.document.write('<script>');
+            printWindow.document.write('window.onload = function() { window.print(); };');
+            printWindow.document.write('<\/script>');
+            
+            printWindow.document.write('</body>');
+            printWindow.document.write('</html>');
+            printWindow.document.close();
+          };
+
+          const handleMouseDown = (e) => {
+            setIsDragging(true);
+            setDragStart({
+              x: e.clientX - treePosition.x,
+              y: e.clientY - treePosition.y
+            });
+          };
+
+          const handleMouseMove = (e) => {
+            if (!isDragging) return;
+            
+            setTreePosition({
+              x: e.clientX - dragStart.x,
+              y: e.clientY - dragStart.y
+            });
+          };
+
+          const handleMouseUp = () => {
+            setIsDragging(false);
+          };
+
+          const resetTreePosition = () => {
+            setTreePosition({ x: 0, y: 0 });
+            setTreeScale(100);
+          };
+
+          const exportToExcel = () => {
+            if (people.length === 0) {
+              alert('Brak danych do eksportu!');
+              return;
+            }
+
+            const sortedPeople = [...people].sort((a, b) => {
+              const nameA = `${a.lastName} ${a.firstName}`.toLowerCase();
+              const nameB = `${b.lastName} ${b.firstName}`.toLowerCase();
+              return nameA.localeCompare(nameB, 'pl');
+            });
+
+            const csvData = sortedPeople.map(person => {
+              const spouse = getSpouse(person.id);
+              const children = getChildren(person.id);
+              const age = calculateAge(person.birthDate, person.deathDate);
+              
+              return {
+                'Nazwisko': person.lastName || '',
+                'Imię': person.firstName || '',
+                'Nazwisko rodowe': person.maidenName || '',
+                'Płeć': person.gender === 'male' ? 'Mężczyzna' : 'Kobieta',
+                'Data urodzenia': person.birthDate || '',
+                'Miejsce urodzenia': person.birthPlace || '',
+                'Data śmierci': person.deathDate || '',
+                'Miejsce śmierci': person.deathPlace || '',
+                'Wiek': age || '',
+                'Matka': person.motherId ? getPersonName(person.motherId) : '',
+                'Ojciec': person.fatherId ? getPersonName(person.fatherId) : '',
+                'Małżonek': spouse ? `${spouse.firstName} ${spouse.lastName}` : '',
+                'Liczba dzieci': children.length,
+                'Notatki': person.notes || ''
+              };
+            });
+
+            // Konwertuj do CSV z separatorem przecinka
+            const headers = Object.keys(csvData[0]);
+            const csvRows = csvData.map(row => 
+              headers.map(header => {
+                let value = (row[header] || '').toString();
+                // Escape cudzysłowów i dodaj cudzysłowy jeśli wartość zawiera przecinek, cudzysłów lub nową linię
+                if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+                  value = '"' + value.replace(/"/g, '""') + '"';
+                }
+                return value;
+              }).join(',')
+            );
+
+            const csvContent = [headers.join(','), ...csvRows].join('\n');
+
+            // Dodaj BOM dla poprawnego kodowania UTF-8 w Excelu
+            const BOM = '\uFEFF';
+            const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `drzewo-genealogiczne-${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            alert('Eksport do CSV zakończony! Plik został pobrany.');
+          };
+
+          const exportData = () => {
+            const dataStr = JSON.stringify(people, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `drzewo-genealogiczne-backup-${new Date().toISOString().split('T')[0]}.json`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            alert('Dane zostały wyeksportowane! Zapisz plik w bezpiecznym miejscu.');
+          };
+
+          const importData = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              try {
+                const importedData = JSON.parse(event.target.result);
+                
+                if (!Array.isArray(importedData)) {
+                  alert('Nieprawidłowy format pliku!');
+                  return;
+                }
+
+                const isValid = importedData.every(person => 
+                  person.firstName && person.lastName && person.id
+                );
+
+                if (!isValid) {
+                  alert('Plik zawiera nieprawidłowe dane!');
+                  return;
+                }
+
+                if (window.confirm(`Czy na pewno chcesz zaimportować ${importedData.length} osób? To zastąpi wszystkie obecne dane!`)) {
+                  setPeople(importedData);
+                  saveData(importedData);
+                  alert('Dane zostały pomyślnie zaimportowane!');
+                }
+              } catch (error) {
+                alert('Błąd podczas importu danych. Upewnij się, że plik jest prawidłowy.');
+                console.error(error);
+              }
+            };
+            reader.readAsText(file);
+            
+            e.target.value = '';
+          };
+
+          const getSiblings = (personId) => {
+            const person = people.find(p => p.id === personId);
+            if (!person) return [];
+            
+            return people.filter(p => 
+              p.id !== personId && 
+              ((person.motherId && p.motherId === person.motherId) || 
+               (person.fatherId && p.fatherId === person.fatherId))
+            );
+          };
+
+          const getSortedPeople = () => {
+            return [...people].sort((a, b) => {
+              if (sidebarSort === 'firstName') {
+                const nameA = `${a.firstName} ${a.lastName}`.toLowerCase();
+                const nameB = `${b.firstName} ${b.lastName}`.toLowerCase();
+                return nameA.localeCompare(nameB, 'pl');
+              } else {
+                const nameA = `${a.lastName} ${a.firstName}`.toLowerCase();
+                const nameB = `${b.lastName} ${b.firstName}`.toLowerCase();
+                return nameA.localeCompare(nameB, 'pl');
+              }
+            });
+          };
+
+          const getFilteredPeople = () => {
+            const sorted = getSortedPeople();
+            
+            if (!searchQuery.trim()) {
+              return sorted;
+            }
+            
+            const query = searchQuery.toLowerCase().trim();
+            
+            return sorted.filter(person => {
+              const fullName = `${person.firstName} ${person.lastName}`.toLowerCase();
+              const reverseName = `${person.lastName} ${person.firstName}`.toLowerCase();
+              const maidenName = (person.maidenName || '').toLowerCase();
+              const birthYear = person.birthDate ? person.birthDate.split('-')[0] : '';
+              const birthPlace = (person.birthPlace || '').toLowerCase();
+              
+              return fullName.includes(query) ||
+                     reverseName.includes(query) ||
+                     maidenName.includes(query) ||
+                     birthYear.includes(query) ||
+                     birthPlace.includes(query);
+            });
+          };
+
+          const TreeNode = ({ node, level = 0, currentGeneration = 1 }) => {
+            if (!node || !node.person) return null;
+            if (currentGeneration > treeGenerations) return null;
+
+            const { person, spouse, children } = node;
+            const age = calculateAge(person.birthDate, person.deathDate);
+            const siblings = showSiblings ? getSiblings(person.id) : [];
+
+            return (
+              <div className="tree-node" style={{ marginLeft: level > 0 ? '40px' : '0' }}>
+                <div className="flex items-start gap-4 mb-6">
+                  <div className="bg-white border-2 border-amber-600 rounded-lg p-4 shadow-md min-w-[250px]">
+                    {person.photo && (
+                      <img 
+                        src={person.photo} 
+                        alt={`${person.firstName} ${person.lastName}`}
+                        className="w-full h-32 object-cover rounded-lg mb-3 border border-gray-200"
+                      />
+                    )}
+                    <div className="font-bold text-lg text-gray-800">
+                      {person.firstName} {person.lastName}
+                    </div>
+                    {person.maidenName && (
+                      <div className="text-sm text-gray-500 italic">
+                        z domu: {person.maidenName}
+                      </div>
+                    )}
+                    <div className="text-sm text-gray-600 mt-1">
+                      {person.gender === 'male' ? '♂️' : '♀️'} 
+                      {person.birthDate && ` • ${person.birthDate.split('-')[0]}`}
+                      {person.deathDate && ` - ${person.deathDate.split('-')[0]}`}
+                      {age && !person.deathDate && ` (${age} lat)`}
+                    </div>
+                    {person.birthPlace && (
+                      <div className="text-xs text-gray-500 mt-1">📍 {person.birthPlace}</div>
+                    )}
+                    {person.notes && (
+                      <div className="text-xs text-gray-600 mt-2 italic">
+                        {person.notes.substring(0, 80)}
+                      </div>
+                    )}
+                  </div>
+
+                  {spouse && (
+                    <>
+                      <div className="flex items-center text-red-500 text-2xl">❤️</div>
+                      <div className="bg-white border-2 border-pink-400 rounded-lg p-4 shadow-md min-w-[250px]">
+                        {spouse.photo && (
+                          <img 
+                            src={spouse.photo} 
+                            alt={`${spouse.firstName} ${spouse.lastName}`}
+                            className="w-full h-32 object-cover rounded-lg mb-3 border border-gray-200"
+                          />
+                        )}
+                        <div className="font-bold text-lg text-gray-800">
+                          {spouse.firstName} {spouse.lastName}
+                        </div>
+                        {spouse.maidenName && (
+                          <div className="text-sm text-gray-500 italic">
+                            z domu: {spouse.maidenName}
+                          </div>
+                        )}
+                        <div className="text-sm text-gray-600 mt-1">
+                          {spouse.gender === 'male' ? '♂️' : '♀️'} 
+                          {spouse.birthDate && ` • ${spouse.birthDate.split('-')[0]}`}
+                          {spouse.deathDate && ` - ${spouse.deathDate.split('-')[0]}`}
+                        </div>
+                        {spouse.birthPlace && (
+                          <div className="text-xs text-gray-500 mt-1">📍 {spouse.birthPlace}</div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {showSiblings && siblings.length > 0 && level === 0 && (
+                  <div className="ml-4 mb-4 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-300">
+                    <div className="text-sm font-semibold text-blue-800 mb-2">
+                      Rodzeństwo ({siblings.length}):
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {siblings.map(sibling => (
+                        <div key={sibling.id} className="text-sm bg-white px-3 py-1 rounded border border-blue-200">
+                          {sibling.firstName} {sibling.lastName}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {children && children.length > 0 && currentGeneration < treeGenerations && (
+                  <div className="border-l-4 border-amber-300 pl-4 ml-4">
+                    <div className="text-sm font-semibold text-gray-600 mb-3">
+                      Dzieci ({children.length}):
+                    </div>
+                    {children.map((child, idx) => (
+                      <TreeNode key={idx} node={child} level={level + 1} currentGeneration={currentGeneration + 1} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          };
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50">
+              <div className="flex h-screen">
+                {showSidebar && (
+                  <div className="w-64 bg-white shadow-lg overflow-y-auto no-print">
+                    <div className="p-4 border-b">
+                      <h2 className="font-bold text-lg text-gray-800 mb-3">
+                        Lista osób ({searchQuery ? getFilteredPeople().length : people.length})
+                        {searchQuery && people.length !== getFilteredPeople().length && (
+                          <span className="text-sm font-normal text-gray-500"> z {people.length}</span>
+                        )}
+                      </h2>
+                      
+                      {/* Search Box */}
+                      <div className="mb-3 relative">
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Szukaj osoby..."
+                          className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm"
+                        />
+                        {searchQuery && (
+                          <button
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      
+                      <div className="flex gap-2 mb-3">
+                        <button
+                          onClick={() => setSidebarSort('lastName')}
+                          className={`flex-1 text-xs px-2 py-1 rounded ${
+                            sidebarSort === 'lastName'
+                              ? 'bg-amber-600 text-white'
+                              : 'bg-gray-200 text-gray-700'
+                          }`}
+                        >
+                          Nazwisko
+                        </button>
+                        <button
+                          onClick={() => setSidebarSort('firstName')}
+                          className={`flex-1 text-xs px-2 py-1 rounded ${
+                            sidebarSort === 'firstName'
+                              ? 'bg-amber-600 text-white'
+                              : 'bg-gray-200 text-gray-700'
+                          }`}
+                        >
+                          Imię
+                        </button>
+                      </div>
+                      <button
+                        onClick={handlePrintList}
+                        className="w-full flex items-center justify-center gap-2 bg-purple-600 text-white px-3 py-2 rounded-lg hover:bg-purple-700 transition text-sm mb-2"
+                      >
+                        <FileText className="w-4 h-4" />
+                        Drukuj listę osób
+                      </button>
+                      <button
+                        onClick={exportToExcel}
+                        className="w-full flex items-center justify-center gap-2 bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 transition text-sm mb-2"
+                      >
+                        <Download className="w-4 h-4" />
+                        Eksport do Excel
+                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={exportData}
+                          className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition text-sm"
+                        >
+                          <FileDown className="w-4 h-4" />
+                          Kopia
+                        </button>
+                        <label className="flex-1 flex items-center justify-center gap-2 bg-orange-600 text-white px-3 py-2 rounded-lg hover:bg-orange-700 transition text-sm cursor-pointer">
+                          <FileUp className="w-4 h-4" />
+                          Import
+                          <input
+                            type="file"
+                            accept=".json"
+                            onChange={importData}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="p-2">
+                      {getFilteredPeople().length > 0 ? (
+                        getFilteredPeople().map(person => (
+                        <div
+                          key={person.id}
+                          onClick={() => {
+                            setSelectedPerson(person);
+                            handleEdit(person);
+                          }}
+                          className="p-3 mb-2 bg-gray-50 hover:bg-amber-50 rounded-lg cursor-pointer transition border border-gray-200 hover:border-amber-300"
+                        >
+                          <div className="flex items-center gap-2">
+                            {person.photo && (
+                              <img 
+                                src={person.photo} 
+                                alt={person.firstName}
+                                className="w-10 h-10 object-cover rounded-full border border-gray-300"
+                              />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="font-semibold text-sm text-gray-800 truncate">
+                                {person.firstName} {person.lastName}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {person.birthDate?.split('-')[0] || '?'}
+                                {person.deathDate && ` - ${person.deathDate.split('-')[0]}`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                      ) : (
+                        <div className="p-4 text-center text-gray-500">
+                          <Search className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                          <p className="text-sm">
+                            {searchQuery ? 'Nie znaleziono osób' : 'Brak osób w bazie'}
+                          </p>
+                          {searchQuery && (
+                            <button
+                              onClick={() => setSearchQuery('')}
+                              className="mt-2 text-xs text-amber-600 hover:text-amber-700"
+                            >
+                              Wyczyść wyszukiwanie
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex-1 overflow-y-auto p-6">
+                  <div className="bg-white rounded-lg shadow-lg p-6 mb-6 no-print">
+                    <div className="flex items-center justify-between flex-wrap gap-4">
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => setShowSidebar(!showSidebar)}
+                          className="p-2 hover:bg-gray-100 rounded-lg transition"
+                        >
+                          <Menu className="w-6 h-6 text-gray-600" />
+                        </button>
+                        <Users className="w-8 h-8 text-amber-600" />
+                        <h1 className="text-3xl font-bold text-gray-800">Drzewo Genealogiczne</h1>
+                      </div>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex bg-gray-100 rounded-lg p-1">
+                          <button
+                            onClick={() => setViewMode('list')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
+                              viewMode === 'list'
+                                ? 'bg-white text-amber-600 shadow'
+                                : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                          >
+                            <List className="w-5 h-5" />
+                            Lista
+                          </button>
+                          <button
+                            onClick={() => setViewMode('tree')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
+                              viewMode === 'tree'
+                                ? 'bg-white text-amber-600 shadow'
+                                : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                          >
+                            <GitBranch className="w-5 h-5" />
+                            Drzewo
+                          </button>
+                        </div>
+                        {people.length > 0 && (
+                          <button
+                            onClick={handlePrintList}
+                            className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition"
+                            title="Drukuj listę osób"
+                          >
+                            <FileText className="w-5 h-5" />
+                            Drukuj listę
+                          </button>
+                        )}
+                        {viewMode === 'tree' && people.length > 0 && (
+                          <button
+                            onClick={handlePrint}
+                            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
+                            title="Drukuj drzewo"
+                          >
+                            <Printer className="w-5 h-5" />
+                            Drukuj drzewo
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setShowForm(true)}
+                          className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition"
+                        >
+                          <Plus className="w-5 h-5" />
+                          Dodaj osobę
+                        </button>
+                      </div>
+                    </div>
+
+                    {viewMode === 'tree' && (
+                      <div className="mt-4 pt-4 border-t flex items-center gap-4 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm font-medium text-gray-700">Pokolenia:</label>
+                          <button
+                            onClick={() => setTreeGenerations(Math.max(1, treeGenerations - 1))}
+                            className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition"
+                          >
+                            <ChevronDown className="w-4 h-4" />
+                          </button>
+                          <span className="text-lg font-bold text-amber-600 min-w-[2rem] text-center">
+                            {treeGenerations}
+                          </span>
+                          <button
+                            onClick={() => setTreeGenerations(Math.min(10, treeGenerations + 1))}
+                            className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition"
+                          >
+                            <ChevronUp className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm font-medium text-gray-700">Skala:</label>
+                          <button
+                            onClick={() => setTreeScale(Math.max(25, treeScale - 10))}
+                            className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition"
+                            title="Pomniejsz"
+                          >
+                            <ZoomOut className="w-4 h-4" />
+                          </button>
+                          <span className="text-sm font-bold text-blue-600 min-w-[3rem] text-center">
+                            {treeScale}%
+                          </span>
+                          <button
+                            onClick={() => setTreeScale(Math.min(200, treeScale + 10))}
+                            className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition"
+                            title="Powiększ"
+                          >
+                            <ZoomIn className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={resetTreePosition}
+                            className="ml-2 px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded transition text-xs"
+                            title="Resetuj widok"
+                          >
+                            Reset
+                          </button>
+                        </div>
+
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={showSiblings}
+                            onChange={(e) => setShowSiblings(e.target.checked)}
+                            className="w-4 h-4 text-amber-600"
+                          />
+                          <span className="text-sm font-medium text-gray-700">Pokaż rodzeństwo</span>
+                        </label>
+
+                        <div className="ml-auto flex items-center gap-2 text-xs text-gray-500">
+                          <Move className="w-4 h-4" />
+                          <span>Przeciągnij aby przesunąć</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {showForm && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 no-print">
+                      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                        <div className="p-6">
+                          <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-2xl font-bold text-gray-800">
+                              {editingId ? 'Edytuj osobę' : 'Dodaj nową osobę'}
+                            </h2>
+                            <button
+                              onClick={() => {
+                                setShowForm(false);
+                                resetForm();
+                              }}
+                              className="text-gray-500 hover:text-gray-700"
+                            >
+                              <X className="w-6 h-6" />
+                            </button>
+                          </div>
+
+                          <form onSubmit={handleSubmit} className="space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Imię *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={formData.firstName}
+                                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Nazwisko *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={formData.lastName}
+                                  onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Nazwisko rodowe (panieńskie)
+                              </label>
+                              <input
+                                type="text"
+                                value={formData.maidenName}
+                                onChange={(e) => setFormData({ ...formData, maidenName: e.target.value })}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                placeholder="Jeśli dotyczy"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Płeć
+                              </label>
+                              <select
+                                value={formData.gender}
+                                onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                              >
+                                <option value="male">Mężczyzna</option>
+                                <option value="female">Kobieta</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Zdjęcie
+                              </label>
+                              {formData.photo ? (
+                                <div className="relative inline-block">
+                                  <img 
+                                    src={formData.photo} 
+                                    alt="Podgląd" 
+                                    className="w-32 h-32 object-cover rounded-lg border-2 border-gray-300"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={removePhoto}
+                                    className="absolute -top-2 -right-2 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 transition"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-3">
+                                  <label className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg cursor-pointer transition">
+                                    <Upload className="w-5 h-5 text-gray-600" />
+                                    <span className="text-sm text-gray-700">Wybierz zdjęcie</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={handlePhotoUpload}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                  <span className="text-xs text-gray-500">Max 2MB</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Data urodzenia
+                                </label>
+                                <input
+                                  type="date"
+                                  value={formData.birthDate}
+                                  onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Miejsce urodzenia
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.birthPlace}
+                                  onChange={(e) => setFormData({ ...formData, birthPlace: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Data śmierci
+                                </label>
+                                <input
+                                  type="date"
+                                  value={formData.deathDate}
+                                  onChange={(e) => setFormData({ ...formData, deathDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Miejsce śmierci
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.deathPlace}
+                                  onChange={(e) => setFormData({ ...formData, deathPlace: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Matka
+                                </label>
+                                <select
+                                  value={formData.motherId}
+                                  onChange={(e) => setFormData({ ...formData, motherId: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                >
+                                  <option value="">Wybierz...</option>
+                                  {people.filter(p => p.gender === 'female' && p.id !== editingId).map(p => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.firstName} {p.lastName}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                  Ojciec
+                                </label>
+                                <select
+                                  value={formData.fatherId}
+                                  onChange={(e) => setFormData({ ...formData, fatherId: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                >
+                                  <option value="">Wybierz...</option>
+                                  {people.filter(p => p.gender === 'male' && p.id !== editingId).map(p => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.firstName} {p.lastName}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Małżonek/Małżonka
+                              </label>
+                              <select
+                                value={formData.spouseId}
+                                onChange={(e) => setFormData({ ...formData, spouseId: e.target.value })}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                              >
+                                <option value="">Wybierz...</option>
+                                {people.filter(p => p.id !== editingId).map(p => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.firstName} {p.lastName}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Notatki
+                              </label>
+                              <textarea
+                                value={formData.notes}
+                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                                rows="3"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                placeholder="Dodatkowe informacje, zawód, osiągnięcia..."
+                              />
+                            </div>
+
+                            <div className="flex gap-3 pt-4">
+                              <button
+                                type="submit"
+                                className="flex-1 flex items-center justify-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition"
+                              >
+                                <Save className="w-5 h-5" />
+                                {editingId ? 'Zapisz zmiany' : 'Dodaj osobę'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowForm(false);
+                                  resetForm();
+                                }}
+                                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                              >
+                                Anuluj
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {viewMode === 'list' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {people
+                        .sort((a, b) => {
+                          const nameA = `${a.lastName} ${a.firstName}`.toLowerCase();
+                          const nameB = `${b.lastName} ${b.firstName}`.toLowerCase();
+                          return nameA.localeCompare(nameB, 'pl');
+                        })
+                        .map(person => {
+                          const children = getChildren(person.id);
+                          const spouse = getSpouse(person.id);
+                          const age = calculateAge(person.birthDate, person.deathDate);
+
+                          return (
+                            <div
+                              key={person.id}
+                              className="bg-white rounded-lg shadow-md p-5 hover:shadow-lg transition cursor-pointer"
+                            >
+                              <div className="flex justify-between items-start mb-3">
+                                <div className="flex gap-3 flex-1">
+                                  {person.photo && (
+                                    <img 
+                                      src={person.photo} 
+                                      alt={`${person.firstName} ${person.lastName}`}
+                                      className="w-16 h-16 object-cover rounded-lg border-2 border-amber-200"
+                                    />
+                                  )}
+                                  <div className="flex-1">
+                                    <h3 className="text-xl font-bold text-gray-800">
+                                      {person.firstName} {person.lastName}
+                                    </h3>
+                                    {person.maidenName && (
+                                      <p className="text-sm text-gray-500">
+                                        z domu: {person.maidenName}
+                                      </p>
+                                    )}
+                                    <p className="text-sm text-gray-500">
+                                      {person.gender === 'male' ? '♂️ Mężczyzna' : '♀️ Kobieta'}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEdit(person);
+                                    }}
+                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDelete(person.id);
+                                    }}
+                                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2 text-sm">
+                                {person.birthDate && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Calendar className="w-4 h-4 text-amber-600" />
+                                    <span>
+                                      ur. {person.birthDate}
+                                      {age && !person.deathDate && ` (${age} lat)`}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {person.deathDate && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Calendar className="w-4 h-4 text-gray-600" />
+                                    <span>zm. {person.deathDate} ({age} lat)</span>
+                                  </div>
+                                )}
+
+                                {person.birthPlace && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <MapPin className="w-4 h-4 text-amber-600" />
+                                    <span>{person.birthPlace}</span>
+                                  </div>
+                                )}
+
+                                {spouse && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Heart className="w-4 h-4 text-red-500" />
+                                    <span>Małżonek: {spouse.firstName} {spouse.lastName}</span>
+                                  </div>
+                                )}
+
+                                {(person.motherId || person.fatherId) && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Users className="w-4 h-4 text-amber-600" />
+                                    <span>
+                                      Rodzice: {person.motherId && getPersonName(person.motherId)}
+                                      {person.motherId && person.fatherId && ', '}
+                                      {person.fatherId && getPersonName(person.fatherId)}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {children.length > 0 && (
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Baby className="w-4 h-4 text-amber-600" />
+                                    <span>Dzieci: {children.length}</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {person.notes && (
+                                <p className="mt-3 text-sm text-gray-600 italic border-t pt-2">
+                                  {person.notes.substring(0, 100)}{person.notes.length > 100 && '...'}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+
+                  {viewMode === 'tree' && (
+                    <div 
+                      className="bg-white rounded-lg shadow-lg p-8 overflow-hidden relative"
+                      style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                      onMouseDown={handleMouseDown}
+                      onMouseMove={handleMouseMove}
+                      onMouseUp={handleMouseUp}
+                      onMouseLeave={handleMouseUp}
+                    >
+                      <div className="print-header hidden">
+                        <h1 className="text-3xl font-bold text-center mb-2">Drzewo Genealogiczne Rodziny</h1>
+                        <p className="text-center text-gray-600 mb-8">Utworzono: {new Date().toLocaleDateString('pl-PL')}</p>
+                      </div>
+                      
+                      <div 
+                        style={{ 
+                          transform: `translate(${treePosition.x}px, ${treePosition.y}px) scale(${treeScale / 100})`,
+                          transformOrigin: 'top left',
+                          transition: isDragging ? 'none' : 'transform 0.1s ease-out'
+                        }}
+                      >
+                        {findRoots().length > 0 ? (
+                          <div className="space-y-12">
+                            {findRoots().map(root => {
+                              const treeStructure = buildTreeStructure(root.id);
+                              return treeStructure ? (
+                                <div key={root.id} className="border-b-2 border-gray-200 pb-12 last:border-b-0">
+                                  <TreeNode node={treeStructure} />
+                                </div>
+                              ) : null;
+                            })}
+                          </div>
+                        ) : (
+                          <div className="text-center py-12">
+                            <GitBranch className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                            <p className="text-gray-600">
+                              Dodaj osoby bez rodziców, aby zbudować drzewo genealogiczne
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {people.length === 0 && (
+                    <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                      <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <h3 className="text-xl font-semibold text-gray-700 mb-2">
+                        Brak osób w drzewie genealogicznym
+                      </h3>
+                      <p className="text-gray-500 mb-4">
+                        Rozpocznij budowanie swojego drzewa genealogicznego dodając pierwszą osobę
+                      </p>
+                      <button
+                        onClick={() => setShowForm(true)}
+                        className="inline-flex items-center gap-2 bg-amber-600 text-white px-6 py-3 rounded-lg hover:bg-amber-700 transition"
+                      >
+                        <Plus className="w-5 h-5" />
+                        Dodaj pierwszą osobę
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<FamilyTreeApp />);
+    </script>
+</body>
+</html>
